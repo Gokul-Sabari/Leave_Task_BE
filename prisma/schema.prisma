@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Employee {
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  department    String
+  role          Role           @default(employee)
+  managerId     Int?           @map("manager_id")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  manager       Employee?      @relation("EmployeeToManager", fields: [managerId], references: [id])
+  directReports Employee[]     @relation("EmployeeToManager")
+  leaveRequests LeaveRequest[]
+  reviewedLeaves LeaveRequest[] @relation("ReviewerToLeaves")
+  auditLogs     AuditLog[]
+
+  @@map("employees")
+}
+
+model LeaveRequest {
+  id            Int            @id @default(autoincrement())
+  employeeId    Int            @map("employee_id")
+  startDate     DateTime       @map("start_date")
+  endDate       DateTime       @map("end_date")
+  leaveType     LeaveType      @map("leave_type")
+  reason        String?
+  status        LeaveStatus    @default(submitted)
+  reviewedBy    Int?           @map("reviewed_by")
+  reviewComment String?        @map("review_comment")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  employee      Employee       @relation(fields: [employeeId], references: [id])
+  reviewer      Employee?      @relation("ReviewerToLeaves", fields: [reviewedBy], references: [id])
+
+  @@map("leave_requests")
+}
+
+model AuditLog {
+  id            Int            @id @default(autoincrement())
+  entityType    String         @map("entity_type")
+  entityId      Int            @map("entity_id")
+  action        String
+  performedBy   Int            @map("performed_by")
+  metadata      Json?
+  performedAt   DateTime       @default(now()) @map("performed_at")
+
+  // Relations
+  user          Employee       @relation(fields: [performedBy], references: [id])
+
+  @@map("audit_logs")
+}
+
+enum Role {
+  employee
+  manager
+  hr_admin
+}
+
+enum LeaveType {
+  annual
+  sick
+  unpaid
+}
+
+enum LeaveStatus {
+  submitted
+  approved
+  rejected
+}
